@@ -40,7 +40,7 @@
 
   data.jobs.forEach((j) => {
     const key = String(j.id);
-    if (!trackerMap[key] && j.defaultStatus) {
+    if (j.defaultStatus && (!trackerMap[key] || trackerMap[key].status === "Not Applied")) {
       trackerMap[key] = {
         status: j.defaultStatus,
         dateSubmitted: j.defaultDateSubmitted || "",
