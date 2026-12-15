@@ -26,7 +26,7 @@
     "Other"
   ];
 
-  const data = window.JOB_DIGEST_DATA || { lastUpdated: "—", filtersSummary: "", googleSheetUrl: "", jobs: [] };
+  const data = window.JOB_DIGEST_DATA || { lastUpdated: "—", jobs: [] };
 
   let trackerMap = {};
   let customJobs = [];
@@ -38,7 +38,6 @@
     customJobs = [];
   }
 
-  // Seed default statuses from jobs-data.js (e.g. Motorola already submitted in Sheet) if not yet overridden
   data.jobs.forEach((j) => {
     const key = String(j.id);
     if (!trackerMap[key] && j.defaultStatus) {
@@ -71,13 +70,18 @@
   const trackerView = document.getElementById("trackerView");
   const trackerTableBody = document.getElementById("trackerTableBody");
   const lastUpdatedEl = document.getElementById("lastUpdated");
-  const filtersSummaryEl = document.getElementById("filtersSummary");
-  const openSheetBtn = document.getElementById("openSheetBtn");
+
   const searchInput = document.getElementById("searchInput");
-  const websiteSelect = document.getElementById("websiteSelect");
-  const dateSelect = document.getElementById("dateSelect");
+  const tierSelect = document.getElementById("tierSelect");
+  const trackSelect = document.getElementById("trackSelect");
   const sortSelect = document.getElementById("sortSelect");
+  const statusSelect = document.getElementById("statusSelect");
+  const dateSelect = document.getElementById("dateSelect");
   const groupSelect = document.getElementById("groupSelect");
+  const moreFiltersBtn = document.getElementById("moreFiltersBtn");
+  const moreFiltersPanel = document.getElementById("moreFiltersPanel");
+  const resetFiltersBtn = document.getElementById("resetFiltersBtn");
+
   const trackerStatusFilter = document.getElementById("trackerStatusFilter");
   const themeToggle = document.getElementById("themeToggle");
   const toastEl = document.getElementById("toast");
@@ -90,37 +94,22 @@
   const statSaved = document.getElementById("statSaved");
   const statSubmitted = document.getElementById("statSubmitted");
   const statShortlisted = document.getElementById("statShortlisted");
-  const statRejected = document.getElementById("statRejected");
 
-  // Init Header
-  lastUpdatedEl.textContent = `Updated: ${data.lastUpdated}`;
-  filtersSummaryEl.textContent = data.filtersSummary;
-  if (data.googleSheetUrl) {
-    openSheetBtn.href = data.googleSheetUrl;
-  } else {
-    openSheetBtn.classList.add("hidden");
-  }
+  lastUpdatedEl.textContent = `Updated ${data.lastUpdated} · Malaysia RM 2,800+`;
 
-  // Init Theme
+  // Theme
   const savedTheme = localStorage.getItem(THEME_KEY) || "dark";
   document.documentElement.setAttribute("data-theme", savedTheme);
-  themeToggle.textContent = savedTheme === "dark" ? "☀️ Light" : "🌙 Dark";
+  themeToggle.textContent = savedTheme === "dark" ? "☀️" : "🌙";
   themeToggle.addEventListener("click", () => {
     const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
     document.documentElement.setAttribute("data-theme", next);
     localStorage.setItem(THEME_KEY, next);
-    themeToggle.textContent = next === "dark" ? "☀️ Light" : "🌙 Dark";
+    themeToggle.textContent = next === "dark" ? "☀️" : "🌙";
   });
 
-  // Populate Website & Date Dropdowns
+  // Populate dates & websites
   const uniqueWebsites = [...new Set(data.jobs.map((j) => j.source))].sort();
-  uniqueWebsites.forEach((w) => {
-    const opt = document.createElement("option");
-    opt.value = w;
-    opt.textContent = w;
-    websiteSelect.appendChild(opt);
-  });
-
   const uniqueDates = [...new Set(data.jobs.map((j) => j.dateFound))].sort().reverse();
   uniqueDates.forEach((d) => {
     const opt = document.createElement("option");
@@ -133,9 +122,7 @@
 
   function todayStr() {
     const d = new Date();
-    const m = d.getMonth() + 1;
-    const day = d.getDate();
-    return `${m}/${day}/${d.getFullYear()}`;
+    return `${d.getMonth() + 1}/${d.getDate()}/${d.getFullYear()}`;
   }
 
   function saveState() {
@@ -147,7 +134,7 @@
     toastEl.textContent = msg;
     toastEl.classList.add("show");
     clearTimeout(window.__toastTimer);
-    window.__toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2600);
+    window.__toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2500);
   }
 
   function getTrackRecord(job) {
@@ -213,25 +200,17 @@
   }
 
   function buildExportRows(activeOnly) {
-    const items = getAllTrackerItems();
-    return items
-      .map((job) => {
-        const rec = getTrackRecord(job);
-        return { job, rec };
-      })
-      .filter(({ rec }) => {
-        if (!activeOnly) return true;
-        return rec.status !== "Not Applied" && rec.status !== "Skipped";
-      });
+    return getAllTrackerItems()
+      .map((job) => ({ job, rec: getTrackRecord(job) }))
+      .filter(({ rec }) => (!activeOnly ? true : rec.status !== "Not Applied" && rec.status !== "Skipped"));
   }
 
   function copyForGoogleSheets() {
     const rows = buildExportRows(true);
     if (!rows.length) {
-      showToast("No active tracked applications yet (mark a job Saved or Submitted first).");
+      showToast("No active tracked rows yet—mark a job Saved or Submitted first.");
       return;
     }
-    // Exact 8 columns matching 'Tracking Template' in JOB APPLICATION SYAFIQ
     const tsv = rows
       .map(({ job, rec }) =>
         [
@@ -254,7 +233,7 @@
   function exportCsv() {
     const rows = buildExportRows(true);
     if (!rows.length) {
-      showToast("No active tracked applications yet to export.");
+      showToast("No active tracked rows yet to export.");
       return;
     }
     const header = [
@@ -267,9 +246,9 @@
       "Rejection Reason",
       "Notes"
     ];
-    const csvEscape = (v) => `"${String(v || "").replace(/"/g, '""')}"`;
+    const esc = (v) => `"${String(v || "").replace(/"/g, '""')}"`;
     const lines = [
-      header.map(csvEscape).join(","),
+      header.map(esc).join(","),
       ...rows.map(({ job, rec }) =>
         [
           job.company,
@@ -281,7 +260,7 @@
           rec.rejectionReason || "N/A",
           rec.notes || job.source || ""
         ]
-          .map(csvEscape)
+          .map(esc)
           .join(",")
       )
     ];
@@ -289,18 +268,16 @@
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `syafiq-job-tracker-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `job-tracker-${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
     URL.revokeObjectURL(url);
     showToast(`Exported ${rows.length} rows to CSV.`);
   }
 
-  document.getElementById("copyTsvBtn").addEventListener("click", copyForGoogleSheets);
   document.getElementById("trackerCopyTsvBtn").addEventListener("click", copyForGoogleSheets);
-  document.getElementById("exportCsvBtn").addEventListener("click", exportCsv);
   document.getElementById("trackerExportCsvBtn").addEventListener("click", exportCsv);
 
-  // Tabs
+  // View Switcher
   document.querySelectorAll("[data-tab]").forEach((btn) => {
     btn.addEventListener("click", () => {
       document.querySelectorAll("[data-tab]").forEach((b) => b.classList.remove("active"));
@@ -312,7 +289,33 @@
     });
   });
 
-  // Add Custom Job Form
+  // More Filters Drawer
+  moreFiltersBtn.addEventListener("click", () => {
+    const isHidden = moreFiltersPanel.classList.toggle("hidden");
+    moreFiltersBtn.textContent = isHidden ? "Filters ▾" : "Filters ▴";
+  });
+
+  resetFiltersBtn.addEventListener("click", () => {
+    state.search = "";
+    state.website = "All";
+    state.tier = "All";
+    state.track = "All";
+    state.status = "All";
+    state.date = "All";
+    state.sort = "match";
+    state.groupBy = "flat";
+
+    searchInput.value = "";
+    tierSelect.value = "All";
+    trackSelect.value = "All";
+    statusSelect.value = "All";
+    dateSelect.value = "All";
+    sortSelect.value = "match";
+    groupSelect.value = "flat";
+    renderDiscovery();
+  });
+
+  // Add Custom Job
   toggleAddFormBtn.addEventListener("click", () => {
     addCustomForm.classList.toggle("hidden");
   });
@@ -327,7 +330,7 @@
     if (!company || !role) return;
 
     const id = `custom-${Date.now()}`;
-    const newJob = {
+    customJobs.unshift({
       id,
       dateFound: new Date().toISOString().slice(0, 10),
       role,
@@ -338,8 +341,7 @@
       searchUrl: applyUrl,
       requirementTier: "match",
       track: "IT / Dev"
-    };
-    customJobs.unshift(newJob);
+    });
     trackerMap[id] = {
       status: "Submitted - Pending Response",
       dateSubmitted: todayStr(),
@@ -349,44 +351,25 @@
     saveState();
     addCustomForm.reset();
     addCustomForm.classList.add("hidden");
-    showToast(`Added "${role}" at ${company} to Progress Tracker.`);
+    showToast(`Added "${role}" at ${company}.`);
     renderAll();
   });
 
-  // Filter Listeners
-  document.querySelectorAll("[data-filter-tier]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      document.querySelectorAll("[data-filter-tier]").forEach((b) => b.classList.remove("active"));
-      btn.classList.add("active");
-      state.tier = btn.dataset.filterTier;
-      renderDiscovery();
-    });
-  });
-
-  document.querySelectorAll("[data-filter-track]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      document.querySelectorAll("[data-filter-track]").forEach((b) => b.classList.remove("active"));
-      btn.classList.add("active");
-      state.track = btn.dataset.filterTrack;
-      renderDiscovery();
-    });
-  });
-
-  document.querySelectorAll("[data-filter-status]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      document.querySelectorAll("[data-filter-status]").forEach((b) => b.classList.remove("active"));
-      btn.classList.add("active");
-      state.status = btn.dataset.filterStatus;
-      renderDiscovery();
-    });
-  });
-
+  // Control Listeners
   searchInput.addEventListener("input", (e) => {
     state.search = e.target.value.trim().toLowerCase();
     renderDiscovery();
   });
-  websiteSelect.addEventListener("change", (e) => {
-    state.website = e.target.value;
+  tierSelect.addEventListener("change", (e) => {
+    state.tier = e.target.value;
+    renderDiscovery();
+  });
+  trackSelect.addEventListener("change", (e) => {
+    state.track = e.target.value;
+    renderDiscovery();
+  });
+  statusSelect.addEventListener("change", (e) => {
+    state.status = e.target.value;
     renderDiscovery();
   });
   dateSelect.addEventListener("change", (e) => {
@@ -415,25 +398,22 @@
   }
 
   function updateStats() {
-    const all = getAllTrackerItems();
     let matchCount = 0;
     let aboveCount = 0;
     let saved = 0;
     let submitted = 0;
     let shortlisted = 0;
-    let rejected = 0;
 
     data.jobs.forEach((j) => {
       if (j.requirementTier === "above") aboveCount++;
       else matchCount++;
     });
 
-    all.forEach((j) => {
+    getAllTrackerItems().forEach((j) => {
       const s = getTrackRecord(j).status;
       if (s === "Saved / To Apply") saved++;
       else if (s === "Submitted - Pending Response") submitted++;
       else if (s === "Shortlisted" || s === "Interview Scheduled" || s === "Offer Received") shortlisted++;
-      else if (s === "Rejected") rejected++;
     });
 
     statTotal.textContent = data.jobs.length;
@@ -442,84 +422,6 @@
     statSaved.textContent = saved;
     statSubmitted.textContent = submitted;
     statShortlisted.textContent = shortlisted;
-    statRejected.textContent = rejected;
-  }
-
-  function buildJobCard(job) {
-    const rec = getTrackRecord(job);
-    const trackClass =
-      job.track === "IT / Dev" ? "badge-it" : job.track === "STEM Educator" ? "badge-edu" : "badge-hybrid";
-    const isAbove = job.requirementTier === "above";
-
-    const card = document.createElement("article");
-    card.className = `job-card ${isAbove ? "tier-above" : ""} ${statusCssClass(rec.status)}`;
-
-    const statusOptionsHtml = STATUS_OPTIONS.map(
-      (opt) => `<option value="${escapeHtml(opt)}" ${rec.status === opt ? "selected" : ""}>${escapeHtml(opt)}</option>`
-    ).join("");
-
-    card.innerHTML = `
-      <div class="card-header">
-        <div class="badges">
-          <span class="badge badge-id">#${job.id} · ${escapeHtml(job.dateFound)}</span>
-          <span class="badge badge-source">🌐 ${escapeHtml(job.source)}</span>
-          <span class="badge ${trackClass}">${escapeHtml(job.subtrack || job.track)}</span>
-          ${isAbove ? `<span class="badge badge-above">⚡ Above Req</span>` : ""}
-        </div>
-        <span class="match-badge">${job.matchScore}%</span>
-      </div>
-
-      <div>
-        <h2 class="job-title">${escapeHtml(job.role)}</h2>
-        <div class="company-name">${escapeHtml(job.company)}</div>
-      </div>
-
-      <div class="meta-list">
-        <div class="meta-item">📍 <strong>${escapeHtml(job.location)}</strong> (${escapeHtml(job.workMode)})</div>
-        <div class="meta-item">💰 <span class="${job.salaryUndisclosed ? "salary-undisclosed" : "salary-highlight"}">${escapeHtml(job.salaryDisplay)}</span></div>
-        <div class="meta-item">🎯 ${escapeHtml(job.requirementNote || job.noticeFit)}</div>
-      </div>
-
-      <div class="section-block">
-        <div class="section-label">Why It Fits</div>
-        <ul class="fit-list">
-          ${(job.whyFits || []).map((f) => `<li>${escapeHtml(f)}</li>`).join("")}
-        </ul>
-      </div>
-
-      <div class="gaps-box ${isAbove ? "above-box" : ""}">
-        <strong>${isAbove ? "Why Above Requirement:" : "Watch-outs / Gaps:"}</strong> ${escapeHtml(job.gaps)}
-      </div>
-
-      <div class="card-actions">
-        <div class="primary-actions">
-          <a class="btn btn-primary" href="${escapeHtml(job.applyUrl)}" target="_blank" rel="noopener noreferrer">Open Posting ↗</a>
-          <a class="btn" href="${escapeHtml(job.searchUrl)}" target="_blank" rel="noopener noreferrer">Board Search</a>
-          <button class="btn" data-copy-prompt title="Copy cover letter prompt">✉️</button>
-        </div>
-        <div class="tracker-inline">
-          <select class="status-select" aria-label="Application Status">${statusOptionsHtml}</select>
-          <button class="btn btn-green" data-quick-submit title="Mark Submitted today">✓ Applied</button>
-        </div>
-      </div>
-    `;
-
-    card.querySelector(".status-select").addEventListener("change", (e) => {
-      updateTrackRecord(job, { status: e.target.value });
-      showToast(`#${job.id} → ${e.target.value}`);
-    });
-
-    card.querySelector("[data-quick-submit]").addEventListener("click", () => {
-      updateTrackRecord(job, { status: "Submitted - Pending Response", dateSubmitted: todayStr() });
-      showToast(`Marked #${job.id} Submitted (${todayStr()})`);
-    });
-
-    card.querySelector("[data-copy-prompt]").addEventListener("click", () => {
-      const prompt = `Draft cover letter for #${job.id} (${job.role} at ${job.company})`;
-      copyText(prompt, `Copied: "${prompt}"`);
-    });
-
-    return card;
   }
 
   function filterWithoutWebsite(job) {
@@ -557,14 +459,102 @@
       btn.type = "button";
       btn.role = "tab";
       btn.className = `website-tab ${state.website === t.key ? "active" : ""}`;
-      btn.innerHTML = `<span>${t.key === "All" ? "🌐 " : ""}${escapeHtml(t.label)}</span><span class="website-tab-count">${t.count}</span>`;
+      btn.innerHTML = `<span>${escapeHtml(t.label)}</span><span class="website-tab-count">${t.count}</span>`;
       btn.addEventListener("click", () => {
         state.website = t.key;
-        websiteSelect.value = t.key;
         renderDiscovery();
       });
       websiteTabsBar.appendChild(btn);
     });
+  }
+
+  function buildJobCard(job) {
+    const rec = getTrackRecord(job);
+    const isAbove = job.requirementTier === "above";
+
+    const card = document.createElement("article");
+    card.className = `job-card ${isAbove ? "tier-above" : ""} ${statusCssClass(rec.status)}`;
+
+    const statusOptionsHtml = STATUS_OPTIONS.map(
+      (opt) => `<option value="${escapeHtml(opt)}" ${rec.status === opt ? "selected" : ""}>${escapeHtml(opt)}</option>`
+    ).join("");
+
+    const firstFit = (job.whyFits && job.whyFits[0]) || "";
+
+    card.innerHTML = `
+      <div class="card-top">
+        <div class="card-tags">
+          <span class="tag">${escapeHtml(job.source)}</span>
+          <span class="tag">${escapeHtml(job.subtrack || job.track)}</span>
+          ${isAbove ? `<span class="tag tag-stretch">Above Req</span>` : ""}
+        </div>
+        <span class="match-score">${job.matchScore}%</span>
+      </div>
+
+      <div class="card-heading">
+        <h2 class="job-title">${escapeHtml(job.role)}</h2>
+        <div class="company-name">${escapeHtml(job.company)} · #${job.id}</div>
+      </div>
+
+      <div class="card-meta">
+        <div class="meta-salary ${job.salaryUndisclosed ? "undisclosed" : ""}">${escapeHtml(job.salaryDisplay)}</div>
+        <div class="meta-loc">${escapeHtml(job.location)} · ${escapeHtml(job.workMode)}</div>
+      </div>
+
+      <p class="card-summary">${escapeHtml(firstFit)}</p>
+
+      <button type="button" class="details-toggle">Show fit &amp; watch-outs ▾</button>
+
+      <div class="card-details hidden">
+        ${
+          job.whyFits && job.whyFits.length > 1
+            ? `<ul class="fit-list">${job.whyFits.map((f) => `<li>${escapeHtml(f)}</li>`).join("")}</ul>`
+            : ""
+        }
+        <div class="gaps-note ${isAbove ? "stretch-note" : ""}">
+          <strong>${isAbove ? "Above Requirement:" : "Watch-outs:"}</strong> ${escapeHtml(job.gaps)}
+        </div>
+        <div style="color: var(--text-muted); font-size: 0.78rem;">
+          Notice: ${escapeHtml(job.noticeFit)} · Found: ${escapeHtml(job.dateFound)}
+        </div>
+      </div>
+
+      <div class="card-footer">
+        <div class="footer-row">
+          <a class="btn btn-primary" href="${escapeHtml(job.applyUrl)}" target="_blank" rel="noopener noreferrer">Open Posting ↗</a>
+          <a class="btn btn-icon" href="${escapeHtml(job.searchUrl)}" target="_blank" rel="noopener noreferrer" title="Search on ${escapeHtml(job.source)}">🔎</a>
+          <button class="btn btn-icon" data-copy-prompt type="button" title="Copy cover letter prompt">✉️</button>
+        </div>
+        <div class="footer-row">
+          <select class="status-select" aria-label="Application Status">${statusOptionsHtml}</select>
+          <button class="btn btn-soft-positive" data-quick-submit type="button" title="Mark Submitted today">✓ Applied</button>
+        </div>
+      </div>
+    `;
+
+    const detailsToggle = card.querySelector(".details-toggle");
+    const detailsBox = card.querySelector(".card-details");
+    detailsToggle.addEventListener("click", () => {
+      const hidden = detailsBox.classList.toggle("hidden");
+      detailsToggle.textContent = hidden ? "Show fit & watch-outs ▾" : "Hide details ▴";
+    });
+
+    card.querySelector(".status-select").addEventListener("change", (e) => {
+      updateTrackRecord(job, { status: e.target.value });
+      showToast(`#${job.id} → ${e.target.value}`);
+    });
+
+    card.querySelector("[data-quick-submit]").addEventListener("click", () => {
+      updateTrackRecord(job, { status: "Submitted - Pending Response", dateSubmitted: todayStr() });
+      showToast(`Marked #${job.id} Submitted (${todayStr()})`);
+    });
+
+    card.querySelector("[data-copy-prompt]").addEventListener("click", () => {
+      const prompt = `Draft cover letter for #${job.id} (${job.role} at ${job.company})`;
+      copyText(prompt, `Copied: "${prompt}"`);
+    });
+
+    return card;
   }
 
   function renderDiscovery() {
@@ -583,7 +573,7 @@
     jobsContainer.innerHTML = "";
 
     if (!list.length) {
-      jobsContainer.innerHTML = `<div class="empty-state">No jobs match your filters. Try resetting Search or Progress to <strong>All</strong>.</div>`;
+      jobsContainer.innerHTML = `<div class="empty-state">No jobs match your current filters. Try clicking <strong>All Websites</strong> or resetting Filters.</div>`;
       return;
     }
 
@@ -595,45 +585,43 @@
       return;
     }
 
-    // Group by Website or Requirement Tier
     const groups = new Map();
     list.forEach((job) => {
       const key =
         state.groupBy === "website"
           ? job.source || "Other"
           : job.requirementTier === "above"
-            ? "⚡ Above Requirements / Stretch Roles"
-            : "✅ Fits Fresh Grad / Junior (0–2 yrs)";
+            ? "Above Requirements / Stretch Roles"
+            : "Fits Fresh Grad / Junior (0–2 yrs)";
       if (!groups.has(key)) groups.set(key, []);
       groups.get(key).push(job);
     });
 
-    const sortedGroupEntries = [...groups.entries()].sort((a, b) => b[1].length - a[1].length);
+    [...groups.entries()]
+      .sort((a, b) => b[1].length - a[1].length)
+      .forEach(([groupName, items]) => {
+        const section = document.createElement("section");
+        section.className = "group-section";
 
-    sortedGroupEntries.forEach(([groupName, items]) => {
-      const section = document.createElement("section");
-      section.className = "website-group";
+        const header = document.createElement("div");
+        header.className = "group-header";
+        header.innerHTML = `
+          <div class="group-title">▾ ${escapeHtml(groupName)}</div>
+          <span class="group-count">${items.length}</span>
+        `;
+        header.addEventListener("click", () => {
+          section.classList.toggle("collapsed");
+          header.querySelector(".group-title").textContent = `${section.classList.contains("collapsed") ? "▸" : "▾"} ${groupName}`;
+        });
 
-      const header = document.createElement("div");
-      header.className = "website-group-header";
-      header.innerHTML = `
-        <div class="website-group-title">▾ ${state.groupBy === "website" ? "🌐 " : ""}${escapeHtml(groupName)}</div>
-        <span class="group-count">${items.length} role${items.length === 1 ? "" : "s"}</span>
-      `;
-      header.addEventListener("click", () => {
-        section.classList.toggle("collapsed");
-        const titleEl = header.querySelector(".website-group-title");
-        titleEl.textContent = `${section.classList.contains("collapsed") ? "▸" : "▾"} ${state.groupBy === "website" ? "🌐 " : ""}${groupName}`;
+        const grid = document.createElement("div");
+        grid.className = "jobs-grid";
+        items.forEach((j) => grid.appendChild(buildJobCard(j)));
+
+        section.appendChild(header);
+        section.appendChild(grid);
+        jobsContainer.appendChild(section);
       });
-
-      const grid = document.createElement("div");
-      grid.className = "jobs-grid";
-      items.forEach((j) => grid.appendChild(buildJobCard(j)));
-
-      section.appendChild(header);
-      section.appendChild(grid);
-      jobsContainer.appendChild(section);
-    });
   }
 
   function renderTracker() {
@@ -650,7 +638,7 @@
       trackerTableBody.innerHTML = `
         <tr>
           <td colspan="8" style="text-align:center; padding: 32px; color: var(--text-muted);">
-            No applications in this filter yet. Mark any role as <strong>Saved</strong> or <strong>Submitted</strong> in Job Discovery, or click <strong>➕ Add Custom Job</strong>.
+            No active applications yet. Mark any role <strong>Saved</strong> or <strong>✓ Applied</strong> on the Job Board, or click <strong>+ Add Job</strong>.
           </td>
         </tr>
       `;
@@ -670,13 +658,13 @@
       ).join("");
 
       const linkHtml = job.applyUrl
-        ? `<a href="${escapeHtml(job.applyUrl)}" target="_blank" rel="noopener noreferrer" style="color: var(--primary); font-weight: 600;">${escapeHtml(job.source || "Open Link")} ↗</a>`
+        ? `<a href="${escapeHtml(job.applyUrl)}" target="_blank" rel="noopener noreferrer" style="color: var(--accent); font-weight: 600;">${escapeHtml(job.source || "Open")} ↗</a>`
         : "—";
 
       tr.innerHTML = `
         <td><strong>${escapeHtml(job.company)}</strong></td>
         <td><select class="cell-select" data-field="status">${statusOpts}</select></td>
-        <td>${escapeHtml(job.role)}${job.requirementTier === "above" ? ' <span class="badge badge-above">Above Req</span>' : ""}</td>
+        <td>${escapeHtml(job.role)}${job.requirementTier === "above" ? ' <span class="tag tag-stretch">Above Req</span>' : ""}</td>
         <td>${escapeHtml(job.salaryDisplay)}</td>
         <td><input type="text" class="cell-input" data-field="dateSubmitted" value="${escapeHtml(rec.dateSubmitted)}" placeholder="MM/DD/YYYY" /></td>
         <td>${linkHtml}</td>

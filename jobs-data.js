@@ -1,7 +1,6 @@
 window.JOB_DIGEST_DATA = {
-  lastUpdated: "2026-12-15 13:40 MYT",
+  lastUpdated: "2026-12-15 14:05 MYT",
   filtersSummary: "Malaysia Only · RM 2,800+/mo · Fresh Grad + Above-Requirement Stretch Roles",
-  googleSheetUrl: "https://docs.google.com/spreadsheets/d/1M7j20TrxLOTtww-5DJOl20nb3nLPztqvlybIEt5XP3M/edit?gid=0#gid=0",
   jobs: [
     {
       id: 11,
