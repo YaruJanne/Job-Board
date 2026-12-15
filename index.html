@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Syafiq's Malaysia Job Digest &amp; Progress Tracker</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="container">
+    <header class="topbar">
+      <div class="title-group">
+        <h1>Malaysia IT &amp; STEM Job Digest</h1>
+        <p class="subtitle" id="filtersSummary">Malaysia Only · RM 2,800+/mo · Fresh Grad + Stretch Roles</p>
+        <div class="meta-pill" id="lastUpdated">Updated: —</div>
+      </div>
+      <div class="header-actions">
+        <a class="btn" id="openSheetBtn" href="#" target="_blank" rel="noopener noreferrer">📊 Open Google Sheet</a>
+        <button class="btn" id="copyTsvBtn" title="Copy tracked rows as TSV to paste directly into Google Sheets">📋 Copy for Sheets</button>
+        <button class="btn" id="exportCsvBtn" title="Download progress tracker as CSV">⬇️ CSV</button>
+        <button class="btn" id="themeToggle">☀️ Light</button>
+      </div>
+    </header>
+
+    <section class="stats-grid" aria-label="Pipeline stats">
+      <div class="stat-card">
+        <div class="stat-label">Total Roles</div>
+        <div class="stat-value" id="statTotal">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Fits Fresh Grad</div>
+        <div class="stat-value" id="statMatch" style="color: var(--primary);">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Above Req (Stretch)</div>
+        <div class="stat-value" id="statAbove" style="color: var(--purple);">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Saved / To Apply</div>
+        <div class="stat-value" id="statSaved" style="color: var(--amber);">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Submitted (Pending)</div>
+        <div class="stat-value" id="statSubmitted" style="color: var(--primary);">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Shortlisted / Interview</div>
+        <div class="stat-value" id="statShortlisted" style="color: var(--green);">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Rejected</div>
+        <div class="stat-value" id="statRejected" style="color: var(--rose);">0</div>
+      </div>
+    </section>
+
+    <nav class="tabs-bar" aria-label="Dashboard views">
+      <button class="tab-btn active" data-tab="discovery">🔍 Job Discovery</button>
+      <button class="tab-btn" data-tab="tracker">📋 Progress Tracker (Sheet View)</button>
+    </nav>
+
+    <!-- DISCOVERY VIEW -->
+    <div id="discoveryView">
+      <section class="controls" aria-label="Filter controls">
+        <div class="search-row">
+          <input
+            type="search"
+            id="searchInput"
+            class="search-input"
+            placeholder="Search role, company, location, website (e.g. JobStreet, Ricebowl, KL, QA, STEM)..."
+          />
+          <select id="websiteSelect" class="select-control" aria-label="Filter by website">
+            <option value="All">All Websites</option>
+          </select>
+          <select id="dateSelect" class="select-control" aria-label="Filter by date">
+            <option value="All">All Dates</option>
+          </select>
+          <select id="sortSelect" class="select-control" aria-label="Sort jobs">
+            <option value="match">Sort: Best Match %</option>
+            <option value="salary">Sort: Highest Salary</option>
+            <option value="newest">Sort: Newest First</option>
+          </select>
+          <select id="groupSelect" class="select-control" aria-label="Group layout">
+            <option value="flat">Layout: Grid (Use Website Tabs)</option>
+            <option value="tier">Group: Fresh Grad vs. Above Req</option>
+            <option value="website">Group: Collapsible Websites</option>
+          </select>
+        </div>
+
+        <div class="pills-row">
+          <span class="pill-group-label">Requirement:</span>
+          <button class="pill active" data-filter-tier="All">All Levels</button>
+          <button class="pill" data-filter-tier="match">Fits Fresh Grad (0–2 yrs)</button>
+          <button class="pill" data-filter-tier="above">Above Req / Stretch</button>
+
+          <span class="pill-group-label" style="margin-left: 8px;">Track:</span>
+          <button class="pill active" data-filter-track="All">All</button>
+          <button class="pill" data-filter-track="IT / Dev">IT / Dev / QA</button>
+          <button class="pill" data-filter-track="STEM Educator">STEM Educator</button>
+          <button class="pill" data-filter-track="Hybrid Track">Dual-Track</button>
+
+          <span class="pill-group-label" style="margin-left: 8px;">Progress:</span>
+          <button class="pill active" data-filter-status="All">All</button>
+          <button class="pill" data-filter-status="Not Applied">Not Applied</button>
+          <button class="pill" data-filter-status="Saved / To Apply">Saved</button>
+          <button class="pill" data-filter-status="Submitted - Pending Response">Submitted</button>
+          <button class="pill" data-filter-status="Shortlisted">Shortlisted</button>
+          <button class="pill" data-filter-status="Interview Scheduled">Interview</button>
+          <button class="pill" data-filter-status="Rejected">Rejected</button>
+        </div>
+      </section>
+
+      <div class="website-tabs-bar" id="websiteTabsBar" role="tablist" aria-label="Filter by website"></div>
+
+      <main id="jobsContainer"></main>
+    </div>
+
+    <!-- PROGRESS TRACKER VIEW (Exact Google Sheet Mirror) -->
+    <div id="trackerView" class="hidden">
+      <section class="tracker-panel">
+        <div class="tracker-toolbar">
+          <div class="tracker-toolbar-left">
+            <select id="trackerStatusFilter" class="select-control" aria-label="Filter tracker by status">
+              <option value="All">Show: All Tracked Roles</option>
+              <option value="ActiveOnly">Show: Active Pipeline Only (Excl. Not Applied &amp; Skipped)</option>
+              <option value="Saved / To Apply">Saved / To Apply</option>
+              <option value="Submitted - Pending Response">Submitted - Pending Response</option>
+              <option value="Shortlisted">Shortlisted</option>
+              <option value="Interview Scheduled">Interview Scheduled</option>
+              <option value="Offer Received">Offer Received</option>
+              <option value="Rejected">Rejected</option>
+            </select>
+            <button class="btn" id="toggleAddFormBtn">➕ Add Custom Job</button>
+          </div>
+          <div class="tracker-toolbar-left">
+            <button class="btn btn-green" id="trackerCopyTsvBtn">📋 Copy Rows for Google Sheets</button>
+            <button class="btn" id="trackerExportCsvBtn">⬇️ Export CSV</button>
+          </div>
+        </div>
+
+        <form id="addCustomForm" class="add-form hidden">
+          <input type="text" id="newCompany" class="cell-input" placeholder="Company Name *" required />
+          <input type="text" id="newRole" class="cell-input" placeholder="Role *" required />
+          <input type="text" id="newSalary" class="cell-input" placeholder="Salary (e.g. RM 3,500)" />
+          <input type="url" id="newLink" class="cell-input" placeholder="Link to Job Req (https://...)" />
+          <input type="text" id="newSource" class="cell-input" placeholder="Website / Notes (e.g. LinkedIn)" />
+          <button type="submit" class="btn btn-primary">Add to Tracker</button>
+        </form>
+
+        <div class="table-wrap">
+          <table class="tracker-table">
+            <thead>
+              <tr>
+                <th>Company Name</th>
+                <th>Application Status</th>
+                <th>Role</th>
+                <th>Salary</th>
+                <th>Date Submitted</th>
+                <th>Link to Job Req</th>
+                <th>Rejection Reason</th>
+                <th>Notes</th>
+              </tr>
+            </thead>
+            <tbody id="trackerTableBody"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <footer>
+      Progress is saved automatically in your browser. Click <strong>📋 Copy for Sheets</strong> to paste straight into your <em>JOB APPLICATION SYAFIQ</em> Google Sheet.
+    </footer>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="jobs-data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
